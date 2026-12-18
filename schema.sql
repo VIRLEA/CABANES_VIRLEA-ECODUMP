@@ -1,0 +1,266 @@
+DROP DATABASE IF EXISTS ecodump;
+
+CREATE DATABASE ecodump CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+USE ecodump;
+
+CREATE TABLE USER (
+    USER_ID INT NOT NULL AUTO_INCREMENT,
+    USER_FNAME VARCHAR(50) NOT NULL,
+    USER_LNAME VARCHAR(50) NOT NULL,
+    USER_EMAIL VARCHAR(100) NOT NULL,
+    USER_PHONE VARCHAR(15) NOT NULL,
+    USER_ADDRESS VARCHAR(150) NOT NULL,
+    USER_PASSWORD VARCHAR(255) NOT NULL,
+    USER_ROLE VARCHAR(15) NOT NULL,
+    ACCOUNT_STATUS VARCHAR(15) NOT NULL DEFAULT 'Active',
+    CREATED_AT DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (USER_ID),
+    UNIQUE KEY UQ_USER_EMAIL (USER_EMAIL),
+    CONSTRAINT CK_USER_ROLE CHECK (
+        USER_ROLE IN ('Resident', 'Driver', 'Admin')
+    ),
+    CONSTRAINT CK_USER_STATUS CHECK (
+        ACCOUNT_STATUS IN (
+            'Active',
+            'Inactive',
+            'Suspended'
+        )
+    )
+) AUTO_INCREMENT = 100001;
+
+CREATE TABLE WASTE_CATEGORY (
+    CAT_ID INT NOT NULL AUTO_INCREMENT,
+    CAT_NAME VARCHAR(50) NOT NULL,
+    HAZARD_LEVEL VARCHAR(15) NOT NULL,
+    HANDLING_NOTES VARCHAR(200) NULL,
+    PRIMARY KEY (CAT_ID),
+    CONSTRAINT CK_CAT_HAZARD CHECK (
+        HAZARD_LEVEL IN (
+            'Low',
+            'Medium',
+            'High',
+            'Critical'
+        )
+    )
+) AUTO_INCREMENT = 101;
+
+CREATE TABLE RECYCLING_HUB (
+    HUB_ID INT NOT NULL AUTO_INCREMENT,
+    HUB_NAME VARCHAR(100) NOT NULL,
+    HUB_ADDRESS VARCHAR(150) NOT NULL,
+    LATITUDE DECIMAL(9, 6) NOT NULL,
+    LONGITUDE DECIMAL(9, 6) NOT NULL,
+    OPERATING_HOURS VARCHAR(50) NOT NULL,
+    MAX_CAPACITY_KG DECIMAL(8, 2) NOT NULL,
+    CURRENT_LOAD_KG DECIMAL(8, 2) NOT NULL DEFAULT 0,
+    HUB_STATUS VARCHAR(15) NOT NULL DEFAULT 'Open',
+    PRIMARY KEY (HUB_ID),
+    CONSTRAINT CK_HUB_LAT CHECK (LATITUDE BETWEEN -90 AND 90),
+    CONSTRAINT CK_HUB_LNG CHECK (
+        LONGITUDE BETWEEN -180 AND 180
+    ),
+    CONSTRAINT CK_HUB_CAP CHECK (
+        MAX_CAPACITY_KG BETWEEN 100 AND 999999.99
+    ),
+    CONSTRAINT CK_HUB_LOAD CHECK (CURRENT_LOAD_KG >= 0),
+    CONSTRAINT CK_HUB_STAT CHECK (
+        HUB_STATUS IN (
+            'Open',
+            'Near Full',
+            'Full',
+            'Closed'
+        )
+    )
+) AUTO_INCREMENT = 1001;
+
+CREATE TABLE PICKUP_REQUEST (
+    REQ_ID INT NOT NULL AUTO_INCREMENT,
+    USER_ID INT NOT NULL,
+    CAT_ID INT NOT NULL,
+    HUB_ID INT NULL,
+    PICKUP_ADDRESS VARCHAR(150) NOT NULL,
+    PREFERRED_DATE DATE NOT NULL,
+    TIME_SLOT VARCHAR(25) NOT NULL,
+    EST_WEIGHT_KG DECIMAL(6, 2) NOT NULL,
+    REQ_STATUS VARCHAR(20) NOT NULL DEFAULT 'Pending',
+    PRIMARY KEY (REQ_ID),
+    CONSTRAINT FK_REQ_USER FOREIGN KEY (USER_ID) REFERENCES USER (USER_ID),
+    CONSTRAINT FK_REQ_CAT FOREIGN KEY (CAT_ID) REFERENCES WASTE_CATEGORY (CAT_ID),
+    CONSTRAINT FK_REQ_HUB FOREIGN KEY (HUB_ID) REFERENCES RECYCLING_HUB (HUB_ID),
+    CONSTRAINT CK_REQ_SLOT CHECK (
+        TIME_SLOT IN ('Morning', 'Afternoon')
+    ),
+    CONSTRAINT CK_REQ_WEIGHT CHECK (
+        EST_WEIGHT_KG BETWEEN 0.50 AND 5000
+    ),
+    CONSTRAINT CK_REQ_STATUS CHECK (
+        REQ_STATUS IN (
+            'Pending',
+            'Approved',
+            'In-Transit',
+            'Completed',
+            'Cancelled'
+        )
+    )
+) AUTO_INCREMENT = 100001;
+
+CREATE TABLE COLLECTION_ROUTE (
+    ROUTE_ID INT NOT NULL AUTO_INCREMENT,
+    DRIVER_ID INT NOT NULL,
+    ROUTE_DATE DATE NOT NULL,
+    VEHICLE_PLATE VARCHAR(15) NOT NULL,
+    EST_DISTANCE_KM DECIMAL(6, 2) NULL,
+    ROUTE_STATUS VARCHAR(20) NOT NULL DEFAULT 'Scheduled',
+    PRIMARY KEY (ROUTE_ID),
+    CONSTRAINT FK_ROUTE_DRIVER FOREIGN KEY (DRIVER_ID) REFERENCES USER (USER_ID),
+    CONSTRAINT CK_ROUTE_DIST CHECK (
+        EST_DISTANCE_KM IS NULL
+        OR EST_DISTANCE_KM BETWEEN 0.10 AND 999.99
+    ),
+    CONSTRAINT CK_ROUTE_STATUS CHECK (
+        ROUTE_STATUS IN (
+            'Scheduled',
+            'Active',
+            'Completed'
+        )
+    )
+) AUTO_INCREMENT = 100001;
+
+CREATE TABLE ROUTE_ASSIGNMENT (
+    ASSIGN_ID INT NOT NULL AUTO_INCREMENT,
+    ROUTE_ID INT NOT NULL,
+    REQ_ID INT NOT NULL,
+    STOP_SEQUENCE SMALLINT NOT NULL,
+    PICKUP_TIMESTAMP DATETIME NULL,
+    DRIVER_NOTES VARCHAR(200) NULL,
+    PRIMARY KEY (ASSIGN_ID),
+    CONSTRAINT FK_ASSIGN_ROUTE FOREIGN KEY (ROUTE_ID) REFERENCES COLLECTION_ROUTE (ROUTE_ID),
+    CONSTRAINT FK_ASSIGN_REQ FOREIGN KEY (REQ_ID) REFERENCES PICKUP_REQUEST (REQ_ID),
+    CONSTRAINT CK_ASSIGN_SEQ CHECK (
+        STOP_SEQUENCE BETWEEN 1 AND 99
+    )
+) AUTO_INCREMENT = 100001;
+
+CREATE TABLE DISPOSAL_VERIFICATION (
+    VERIFY_ID INT NOT NULL AUTO_INCREMENT,
+    REQ_ID INT NOT NULL,
+    HUB_ID INT NOT NULL,
+    VERIFIED_AT DATETIME NOT NULL,
+    ACTUAL_WEIGHT_KG DECIMAL(6, 2) NOT NULL,
+    COMPLIANCE_STATUS VARCHAR(20) NOT NULL,
+    DIGITAL_PROOF_URL VARCHAR(255) NOT NULL,
+    PRIMARY KEY (VERIFY_ID),
+    CONSTRAINT FK_VERIFY_REQ FOREIGN KEY (REQ_ID) REFERENCES PICKUP_REQUEST (REQ_ID),
+    CONSTRAINT FK_VERIFY_HUB FOREIGN KEY (HUB_ID) REFERENCES RECYCLING_HUB (HUB_ID),
+    CONSTRAINT CK_VERIFY_WEIGHT CHECK (
+        ACTUAL_WEIGHT_KG BETWEEN 0.10 AND 5000
+    ),
+    CONSTRAINT CK_VERIFY_COMPLY CHECK (
+        COMPLIANCE_STATUS IN (
+            'Verified',
+            'Flagged',
+            'Rejected'
+        )
+    )
+) AUTO_INCREMENT = 100001;
+
+CREATE TABLE DUMPING_REPORT (
+    REPORT_ID INT NOT NULL AUTO_INCREMENT,
+    USER_ID INT NOT NULL,
+    LOCATION_DESC VARCHAR(150) NOT NULL,
+    LATITUDE DECIMAL(9, 6) NOT NULL,
+    LONGITUDE DECIMAL(9, 6) NOT NULL,
+    PHOTO_URL VARCHAR(255) NOT NULL,
+    REPORT_STATUS VARCHAR(20) NOT NULL DEFAULT 'Reported',
+    REPORTED_AT DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (REPORT_ID),
+    CONSTRAINT FK_REPORT_USER FOREIGN KEY (USER_ID) REFERENCES USER (USER_ID),
+    CONSTRAINT CK_REPORT_STATUS CHECK (
+        REPORT_STATUS IN (
+            'Reported',
+            'Dispatched',
+            'Cleaned'
+        )
+    )
+) AUTO_INCREMENT = 100001;
+
+-- ---------------------- Reference data (sample records) ----------------------
+INSERT INTO
+    WASTE_CATEGORY (
+        CAT_NAME,
+        HAZARD_LEVEL,
+        HANDLING_NOTES
+    )
+VALUES (
+        'E-Waste',
+        'Medium',
+        'Keep devices dry. Remove batteries if possible. Do not crush screens.'
+    ),
+    (
+        'Chemical',
+        'Critical',
+        'Keep in original sealed container. Never mix chemicals. Wear gloves.'
+    ),
+    (
+        'Bulky',
+        'Low',
+        'Furniture, appliances, mattresses. Two-person lift may be needed.'
+    ),
+    (
+        'Recyclable',
+        'Low',
+        'Clean and dry paper, glass, metal and plastics.'
+    );
+
+INSERT INTO
+    RECYCLING_HUB (
+        HUB_NAME,
+        HUB_ADDRESS,
+        LATITUDE,
+        LONGITUDE,
+        OPERATING_HOURS,
+        MAX_CAPACITY_KG,
+        CURRENT_LOAD_KG,
+        HUB_STATUS
+    )
+VALUES (
+        'Mandaue Eco Recycling Center',
+        'A.C. Cortes Ave., Looc, Mandaue City',
+        10.333300,
+        123.935600,
+        '08:00 AM - 05:00 PM',
+        5000.00,
+        1200.00,
+        'Open'
+    ),
+    (
+        'Subangdaku Materials Hub',
+        'Subangdaku, Mandaue City',
+        10.340400,
+        123.925100,
+        '08:00 AM - 04:00 PM',
+        3000.00,
+        2550.00,
+        'Near Full'
+    ),
+    (
+        'Canduman E-Waste Depot',
+        'Canduman, Mandaue City',
+        10.365800,
+        123.932700,
+        '09:00 AM - 05:00 PM',
+        2000.00,
+        300.00,
+        'Open'
+    ),
+    (
+        'Tipolo Green Drop-off',
+        'Tipolo, Mandaue City',
+        10.330200,
+        123.953900,
+        '08:00 AM - 05:00 PM',
+        1500.00,
+        1500.00,
+        'Full'
+    );

@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EcoDump - Register</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="auth">
+  <div class="brand"><div class="logo">♻️</div><h1>EcoDump</h1></div>
+  <div class="card">
+    <h2>Create an account</h2>
+    <div class="row">
+      <div><label>First name</label><input id="fname"></div>
+      <div><label>Last name</label><input id="lname"></div>
+    </div>
+    <label>Email</label><input id="email" type="email">
+    <label>Mobile number</label><input id="phone" placeholder="0917-123-4567">
+    <label>Address</label><input id="address" placeholder="Street, Barangay, City">
+    <label>I am a</label>
+    <select id="role"><option>Resident</option><option>Driver</option></select>
+    <label>Password (min. 6 characters)</label><input id="password" type="password" autocomplete="new-password">
+    <button class="full" id="go">Register</button>
+    <div class="msg" id="msg"></div>
+    <p class="hint">Already registered? <a href="index.html">Login</a></p>
+  </div>
+</div>
+<script>
+document.getElementById('go').onclick = async () => {
+  const body = {};
+  ['fname','lname','email','phone','address','role','password'].forEach(k => body[k] = document.getElementById(k).value);
+  const r = await fetch('/api/register', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  const d = await r.json();
+  if (r.ok) { alert('Registration successful! Please log in.'); location.href = 'index.html'; }
+  else msg.textContent = d.error;
+};
+</script></body></html>

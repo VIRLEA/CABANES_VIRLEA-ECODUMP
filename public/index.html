@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EcoDump - Login</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="auth">
+  <div class="brand"><div class="logo">♻️</div><h1>EcoDump</h1><div class="mut">Waste Management &amp; Collection Scheduling System</div></div>
+  <div class="card">
+    <h2>Login</h2>
+    <label for="email">Email</label><input id="email" type="email" autocomplete="username">
+    <label for="password">Password</label><input id="password" type="password" autocomplete="current-password">
+    <button class="full" id="go">Login</button>
+    <div class="msg" id="msg"></div>
+    <p class="hint">No account yet? <a href="register.html">Register here</a></p>
+  </div>
+</div>
+<script>
+const go = async () => {
+  const r = await fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({email: email.value, password: password.value})});
+  const d = await r.json();
+  if (r.ok) location.href = 'dashboard.html'; else msg.textContent = d.error;
+};
+document.getElementById('go').onclick = go;
+password.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+fetch('/api/me').then(r => r.ok && (location.href = 'dashboard.html'));
+</script></body></html>
